@@ -88,13 +88,17 @@ void filter_fixed(const int16_t in[N_SAMPLES], int16_t out[N_SAMPLES])
 
 uint32_t pack_hit(hit_t h, uint8_t channel)
 {
-    uint16_t energy = h.energy;
+    int16_t energy = h.energy;
     uint32_t word = 0;
 
     if (energy > ENERGY_MAX)
     {
         energy = ENERGY_MAX;
         word |= 1u << SAT_BIT;
+    }
+    else if (energy < 0)
+    {
+        energy = 0;
     }
     word |=  (uint32_t)energy & 0xFFF;           /* bits 11..0  */
     word |= ((uint32_t)h.bcid   & 0xFFF) << 12;    /* bits 23..12 */
@@ -207,5 +211,9 @@ int main(void)
     hit_t test = {9, 5000};
     uint32_t test_word = pack_hit(test, CHANNEL_ID);
     printf("test_word = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", test_word, get_channel(test_word), get_bcid(test_word), get_energy(test_word), get_saturated(test_word));
+
+    hit_t test2 = {9, -5};
+    uint32_t test_word2 = pack_hit(test2, CHANNEL_ID);
+    printf("test_word2 = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", test_word2, get_channel(test_word2), get_bcid(test_word2), get_energy(test_word2), get_saturated(test_word2));
     return 0;
 }
