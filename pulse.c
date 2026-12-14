@@ -10,11 +10,12 @@
 #define FILTER_DELAY 1   /* the filter delays the signal by 1 sample */
 #define ENERGY_MAX 0xFFF   /* 4095: largest value in 12 bits */
 #define SAT_BIT    28      /* flag: energy was saturated */
+#define CHANNEL_ID 5
 
 const int16_t weights_fx[N_TAPS] = {64, 128, 64};   /* 0.25, 0.5, 0.25 */
 const double weights[N_TAPS] = {0.25, 0.5, 0.25};
-#define CHANNEL_ID 5
 
+    
 
 typedef struct {
     int     bcid;     /* when: sample number */
