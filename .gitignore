@@ -1,0 +1,4 @@
+# Build outputs
+pulse
+*.o
+*.out
