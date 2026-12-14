@@ -22,7 +22,7 @@ typedef struct {
 } hit_t;
 
 
-/* Pedestal = average of the first n samples (before the pulse) */
+/* Pedestal = average of the first N_PED samples (before the pulse) */
 uint16_t compute_pedestal(const uint16_t samples[N_SAMPLES])
 {
     uint32_t sum = 0;          /* 32 bits: a sum can need more bits */
