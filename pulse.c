@@ -163,17 +163,67 @@ int main(void)
     filter_fixed(corrected, filtered_fx);
 
 
-    hit_t hits_filtered[MAX_HITS];
-    int n_hits_filtered = find_hits(filtered_fx, THRESHOLD, FILTER_DELAY, hits_filtered);
+    hit_t hits[MAX_HITS];
+    int n_hits = find_hits(filtered_fx, THRESHOLD, FILTER_DELAY, hits);
 
     
     /* ===== 3. Golden model (testbench only) ===== */
     double filtered[N_SAMPLES];
     filter_double(corrected, filtered);
 
-    
-    
+
+    /* ===== 4. Checks ===== */
+
+    /* 4a. Pedestal */
     check(pedestal, 102, "pedestal");
+
+    /* 4b. Hits */
+    check(n_hits, 2, "number of hits");
+    check(hits[0].bcid,   7,   "hit 0 bcid");
+    check(hits[0].energy, 693, "hit 0 energy");
+    check(hits[1].bcid,   17,  "hit 1 bcid");
+    check(hits[1].energy, 268, "hit 1 energy");
+
+    /* 4c. Pack -> unpack gives back the same hit */
+    for (int i = 0; i < n_hits; i++) {
+        uint32_t word = pack_hit(hits[i], CHANNEL_ID);
+        check(get_bcid(word),      hits[i].bcid,   "round-trip bcid");
+        check(get_energy(word),    hits[i].energy, "round-trip energy");
+        check(get_channel(word),   CHANNEL_ID,     "round-trip channel");
+        check(get_saturated(word), 0,              "round-trip saturated");
+    }
+
+     /* 4d. Edge cases of pack_hit */
+    hit_t big = {9, 5000};
+    uint32_t w_big = pack_hit(big, CHANNEL_ID);
+    check(get_energy(w_big),    4095, "5000: energy");
+    check(get_saturated(w_big), 1,    "5000: saturated");
+
+    hit_t edge = {9, 4095};
+    uint32_t w_edge = pack_hit(edge, CHANNEL_ID);
+    check(get_energy(w_edge),    4095, "4095: energy");
+    check(get_saturated(w_edge), 0,    "4095: saturated");
+
+    hit_t neg = {9, -5};
+    uint32_t w_neg = pack_hit(neg, CHANNEL_ID);
+    check(get_energy(w_neg),    0, "-5: energy");
+    check(get_saturated(w_neg), 0, "-5: saturated");
+
+    /* 4e. Fixed-point vs double: difference at most 0.5 */
+    for (int i = 0; i < N_SAMPLES; i++) {
+        double diff = filtered_fx[i] - filtered[i];
+        if (diff < 0) {
+            diff = -diff;
+        }
+        if (diff > 0.5) {
+            printf("FAIL filter sample %d: fixed %d, double %.2f\n", i, filtered_fx[i], filtered[i]);
+            errors++;
+        }
+    }   
+
+
+    
+    /* ===== 5. Verdict ===== */
     if (errors == 0) {
         printf("PASS\n");
         return 0;
