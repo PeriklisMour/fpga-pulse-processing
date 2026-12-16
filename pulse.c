@@ -142,17 +142,6 @@ int main(void)
     /* ADC samples: baseline around 100, then a pulse */
     uint16_t samples[N_SAMPLES] = {100, 112, 90, 106, 95, 280, 700, 900, 680, 430, 250, 150, 108, 97, 98, 103, 200, 450, 380, 220, 140, 110, 101, 99};
 
-    for (int i = 0; i < N_SAMPLES; i++)
-    {
-        printf("sample %2d: %4u ", i, samples[i]);
-
-        for (int k = 0; k < samples[i]/50; k++)
-        {
-            printf("*");
-        }
-        printf("\n");
-    }
-
     printf("\n----- CORRECTED SAMPLES -----\n");
     /* Compute the pedestal */
     uint16_t pedestal = compute_pedestal(samples);
@@ -161,17 +150,8 @@ int main(void)
     /* Correct the samples */
     int16_t corrected[N_SAMPLES];
     subtract_pedestal(samples, corrected, pedestal);
-    for (int i = 0; i < N_SAMPLES; i++)
-    {
-        printf("sample %2d: %4d ", i, corrected[i]);
 
-        for (int k = 0; k < corrected[i]/50; k++)
-        {
-            printf("*");
-        }
-        printf("\n");
-    }
-
+    /* Find hits */
     hit_t hits[MAX_HITS];
     int n_hits = find_hits(corrected, THRESHOLD, 0, hits);
 
@@ -208,7 +188,7 @@ int main(void)
         printf("word = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", word[i], get_channel(word[i]), get_bcid(word[i]), get_energy(word[i]), get_saturated(word[i]));
     }
 
-    /* TEST */
+    /* TESTs */
     hit_t test = {9, 5000};
     uint32_t test_word = pack_hit(test, CHANNEL_ID);
     printf("test_word = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", test_word, get_channel(test_word), get_bcid(test_word), get_energy(test_word), get_saturated(test_word));
