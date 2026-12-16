@@ -135,66 +135,49 @@ uint8_t get_saturated(uint32_t word)
     return (uint8_t)word;
 }
 
+int errors = 0;
+
+void check(int got, int expected, const char *name)
+{
+    if (got != expected) {
+        printf("FAIL %s: got %d, expected %d\n", name, got, expected);
+        errors++;
+    }
+}
 
 int main(void)
 {
-    printf("----- ORIGINAL SAMPLES -----\n");
-    /* ADC samples: baseline around 100, then a pulse */
-    uint16_t samples[N_SAMPLES] = {100, 112, 90, 106, 95, 280, 700, 900, 680, 430, 250, 150, 108, 97, 98, 103, 200, 450, 380, 220, 140, 110, 101, 99};
+    /* ===== 1. Input data ===== */
+    uint16_t samples[N_SAMPLES] = {100, 112, 90, 106, 95, 280, 700, 900, 680, 430, 250, 150,
+                                   108, 97, 98, 103, 200, 450, 380, 220, 140, 110, 101, 99};
 
-    printf("\n----- CORRECTED SAMPLES -----\n");
-    /* Compute the pedestal */
+    /* ===== 2. Run the design (this is what goes to the FPGA) ===== */
     uint16_t pedestal = compute_pedestal(samples);
-    printf("pedestal = %u\n", pedestal);
 
-    /* Correct the samples */
+
     int16_t corrected[N_SAMPLES];
     subtract_pedestal(samples, corrected, pedestal);
 
-    /* Find hits */
-    hit_t hits[MAX_HITS];
-    int n_hits = find_hits(corrected, THRESHOLD, 0, hits);
-
-    for (int i = 0; i < n_hits; i++) 
-    {
-        printf("hit %d: bcid = %d, energy = %d\n", i, hits[i].bcid, hits[i].energy);
-    }
-    printf("\n----- CORRECTED vs FILTERED SAMPLES -----\n");
-    double filtered[N_SAMPLES];
-    filter_double(corrected, filtered);
-
+    
     int16_t filtered_fx[N_SAMPLES];
     filter_fixed(corrected, filtered_fx);
-    for (int i = 0; i < N_SAMPLES; i++) 
-    {
-        printf("sample %2d: %5d  %7.2f  %5d\n", i, corrected[i], filtered[i], filtered_fx[i]);
-    }
+
 
     hit_t hits_filtered[MAX_HITS];
     int n_hits_filtered = find_hits(filtered_fx, THRESHOLD, FILTER_DELAY, hits_filtered);
 
-    for (int i = 0; i < n_hits_filtered; i++) 
-    {
-        printf("hit %d: bcid = %d, energy = %d\n", i, hits_filtered[i].bcid, hits_filtered[i].energy);
-    }
-    uint32_t word[MAX_HITS];
-    for(int i = 0; i < n_hits_filtered; i++)
-    {
-        word[i] = pack_hit(hits_filtered[i], CHANNEL_ID);
-        printf("word = 0x%08X \n", word[i]);
-    }
-    for(int i = 0; i < n_hits_filtered; i++)
-    {
-        printf("word = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", word[i], get_channel(word[i]), get_bcid(word[i]), get_energy(word[i]), get_saturated(word[i]));
-    }
+    
+    /* ===== 3. Golden model (testbench only) ===== */
+    double filtered[N_SAMPLES];
+    filter_double(corrected, filtered);
 
-    /* TESTs */
-    hit_t test = {9, 5000};
-    uint32_t test_word = pack_hit(test, CHANNEL_ID);
-    printf("test_word = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", test_word, get_channel(test_word), get_bcid(test_word), get_energy(test_word), get_saturated(test_word));
-
-    hit_t test2 = {9, -5};
-    uint32_t test_word2 = pack_hit(test2, CHANNEL_ID);
-    printf("test_word2 = 0x%08X -> channel %u, bcid %u, energy %u, saturated %u\n", test_word2, get_channel(test_word2), get_bcid(test_word2), get_energy(test_word2), get_saturated(test_word2));
-    return 0;
+    
+    
+    check(pedestal, 102, "pedestal");
+    if (errors == 0) {
+        printf("PASS\n");
+        return 0;
+    }
+    printf("FAIL: %d errors\n", errors);
+    return 1;
 }
