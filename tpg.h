@@ -1,0 +1,33 @@
+#ifndef TPG_H
+#define TPG_H
+
+#include <stdint.h>
+
+#define N_SAMPLES    24
+#define N_PED        4
+#define MAX_HITS     4
+#define THRESHOLD    50
+#define N_TAPS       3
+#define FRAC_BITS    8       /* weights are scaled by 2^8 = 256 */
+#define FILTER_DELAY 1       /* the filter delays the signal by 1 sample */
+#define ENERGY_MAX   0xFFF   /* 4095: largest value in 12 bits */
+#define SAT_BIT      28      /* flag: energy was saturated */
+#define CHANNEL_ID   5
+
+typedef struct {
+    int     bcid;     /* when: sample number */
+    int16_t energy;   /* how much: pulse height */
+} hit_t;
+
+uint16_t compute_pedestal(const uint16_t samples[N_SAMPLES]);
+void     subtract_pedestal(const uint16_t in[N_SAMPLES], int16_t out[N_SAMPLES], uint16_t pedestal);
+void     filter_fixed(const int16_t in[N_SAMPLES], int16_t out[N_SAMPLES]);
+int      find_hits(const int16_t data[N_SAMPLES], int16_t threshold, int delay, hit_t hits[MAX_HITS]);
+
+uint32_t pack_hit(hit_t h, uint8_t channel);
+uint16_t get_energy(uint32_t word);
+uint16_t get_bcid(uint32_t word);
+uint8_t  get_channel(uint32_t word);
+uint8_t  get_saturated(uint32_t word);
+
+#endif
