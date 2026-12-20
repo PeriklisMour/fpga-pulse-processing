@@ -98,3 +98,48 @@ uint8_t get_saturated(uint32_t word)
     word &= 0x1;
     return (uint8_t)word;
 }
+
+tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal)
+{
+    /* State: 'static' keeps the value between calls (in the FPGA: registers) */
+    static int16_t sr[N_TAPS] = {0};   /* shift register: sr[0] = newest sample */
+    static int16_t y_prev2 = 0;        /* filter output 2 steps ago */
+    static int16_t y_prev1 = 0;        /* filter output 1 step ago  */
+    static int     t = 0;              /* number of the current sample */
+
+    tpg_out_t out = {0, 0};
+
+    /* 1. Pedestal subtraction */
+    int16_t corrected = adc - pedestal;
+
+    /* 2. Shift register: move everything one place, put the new sample in sr[0] */
+    for(int i = N_TAPS-1; i>0; i--)
+    {
+        sr[i]=sr[i-1];
+    }
+    sr[0]=corrected;
+
+    /* 3. FIR filter (same math as filter_fixed) */
+    int32_t sum = 0;
+    for (int k = 0; k < N_TAPS; k++) {
+        sum += weights_fx[k] * sr[k];
+    }
+    int16_t y = (sum + (1 << (FRAC_BITS - 1))) >> FRAC_BITS;
+
+    /* 4. Peak finder: is y_prev1 a peak? (y is the "next" value) */
+    if (y_prev1 > THRESHOLD && y_prev1 > y_prev2 && y_prev1 >= y)
+    {
+        hit_t h;
+        h.bcid = t - LATENCY;
+        h.energy = y_prev1;
+        out.valid = 1;
+        out.word  = pack_hit(h, CHANNEL_ID);   
+    }
+
+    /* 5. Update the state for the next call */
+    y_prev2 = y_prev1;
+    y_prev1 = y;
+    t++;
+
+    return out;
+}
