@@ -104,6 +104,19 @@ int main(void)
         }
     }   
 
+    /* 4f. Streaming version must give the same words as the array version */
+    uint32_t stream_words[MAX_HITS];
+    int n_stream = 0;
+    for (int i = 0; i < N_SAMPLES; i++) {
+        tpg_out_t out = tpg_step(samples[i], pedestal);    /* one call = one clock */
+        if (out.valid && n_stream < MAX_HITS) {
+            stream_words[n_stream++] = out.word;
+        }
+    }
+    check(n_stream, n_hits, "stream: number of hits");
+    for (int i = 0; i < n_stream; i++) {
+        check(stream_words[i], pack_hit(hits[i], CHANNEL_ID), "stream: word");
+    }
 
     
     /* ===== 5. Verdict ===== */

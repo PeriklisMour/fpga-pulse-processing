@@ -10,6 +10,8 @@
 #define N_TAPS       3
 #define FRAC_BITS    8       /* weights are scaled by 2^8 = 256 */
 #define FILTER_DELAY 1       /* the filter delays the signal by 1 sample */
+#define PEAK_DELAY   1       /* the peak finder needs 1 more sample */
+#define LATENCY      (FILTER_DELAY + PEAK_DELAY)
 #define ENERGY_MAX   0xFFF   /* 4095: largest value in 12 bits */
 #define SAT_BIT      28      /* flag: energy was saturated */
 #define CHANNEL_ID   5
@@ -29,5 +31,12 @@ uint16_t get_energy(uint32_t word);
 uint16_t get_bcid(uint32_t word);
 uint8_t  get_channel(uint32_t word);
 uint8_t  get_saturated(uint32_t word);
+
+typedef struct {
+    int      valid;   /* 1 if a hit was found in this step */
+    uint32_t word;    /* packed hit (only when valid == 1) */
+} tpg_out_t;
+
+tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal);
 
 #endif
