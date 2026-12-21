@@ -2,6 +2,7 @@
 #define TPG_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define N_SAMPLES    24
 #define N_PED        4
@@ -33,10 +34,10 @@ uint8_t  get_channel(uint32_t word);
 uint8_t  get_saturated(uint32_t word);
 
 typedef struct {
-    int      valid;   /* 1 if a hit was found in this step */
+    bool      valid;   /* 1 if a hit was found in this step */
     uint32_t word;    /* packed hit (only when valid == 1) */
 } tpg_out_t;
 
-tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal);
+tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset);
 
 #endif
