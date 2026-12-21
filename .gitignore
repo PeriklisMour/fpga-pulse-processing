@@ -1,4 +1,6 @@
-# Build outputs
+# generated files: never commit them
 tb
-*.o
-*.out
+tpg_hls/
+*.log
+*.jou
+.Xil/
