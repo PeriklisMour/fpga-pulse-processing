@@ -95,16 +95,18 @@ void test_random_stream(void)
     uint16_t truth_amp[N_ORBIT];
     int pulses = 0, found = 0, fakes = 0;
     double max_err = 0.0;
+    bool out_valid;                                            /* new */
+    uint32_t out_word;                                         /* new */
 
     for (int run = 0; run < N_RUNS; run++) {
         pulses += generate_orbit(adc, truth_amp);
-        tpg_step(0, 0, true);                                     /* reset */
+        tpg_top(0, 0, true, &out_valid, &out_word);            /* reset */
 
         for (int t = 0; t < N_ORBIT; t++) {
-            tpg_out_t out = tpg_step(adc[t], PED_TRUE, false);
-            if (out.valid) {
-                int b = get_bcid(out.word);
-                int e = get_energy(out.word);
+            tpg_top(adc[t], PED_TRUE, false, &out_valid, &out_word);
+            if (out_valid) {
+                int b = get_bcid(out_word);
+                int e = get_energy(out_word);
                 if (truth_amp[b] > 0) {                        /* a real pulse is here */
                     found++;
                     double err = e - gain * truth_amp[b];
@@ -206,11 +208,14 @@ int main(void)
     /* 4f. Streaming version must give the same words as the array version */
     uint32_t stream_words[MAX_HITS];
     int n_stream = 0;
-    tpg_step(0, 0, true);                                      /* reset */
+    bool out_valid;
+    uint32_t out_word;
+
+    tpg_top(0, 0, true, &out_valid, &out_word);                    /* reset */
     for (int i = 0; i < N_SAMPLES; i++) {
-        tpg_out_t out = tpg_step(samples[i], pedestal, false);  /* one call = one clock */
-        if (out.valid && n_stream < MAX_HITS) {
-            stream_words[n_stream++] = out.word;
+        tpg_top(samples[i], pedestal, false, &out_valid, &out_word);   /* one call = one clock */
+        if (out_valid && n_stream < MAX_HITS) {
+            stream_words[n_stream++] = out_word;
         }
     }
     check(n_stream, n_hits, "stream: number of hits");

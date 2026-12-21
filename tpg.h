@@ -40,4 +40,7 @@ typedef struct {
 
 tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset);
 
+/* HLS top function: one call = one clock. Outputs through pointers. */
+void tpg_top(uint16_t adc, uint16_t pedestal, bool reset, bool *valid, uint32_t *word);
+
 #endif

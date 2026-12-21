@@ -156,3 +156,12 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
 
     return out;
 }
+
+/* HLS top function: one call = one clock */
+void tpg_top(uint16_t adc, uint16_t pedestal, bool reset, bool *valid, uint32_t *word)
+{
+#pragma HLS PIPELINE II=1
+    tpg_out_t out = tpg_step(adc, pedestal, reset);
+    *valid = out.valid;
+    *word  = out.word;
+}
