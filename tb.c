@@ -28,6 +28,105 @@ void check(int got, int expected, const char *name)
     }
 }
 
+/* ================= Random stream test ================= */
+
+#define N_ORBIT    3564   /* samples per run: one LHC orbit */
+#define N_RUNS     50
+#define PED_TRUE   100    /* known pedestal (from calibration) */
+#define AMP_MIN    200
+#define AMP_MAX    3000
+#define SPACING    20     /* one pulse every ~20 samples */
+#define SHAPE_LEN  7
+#define SHAPE_PEAK 2      /* index of the maximum in shape[] */
+
+const double shape[SHAPE_LEN] = {0.22, 0.75, 1.00, 0.72, 0.41, 0.19, 0.06};
+
+/* xorshift32: a simple, repeatable random number generator */
+uint32_t rng_state = 12345;
+
+uint32_t rng_next(void)
+{
+    uint32_t x = rng_state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    rng_state = x;
+    return x;
+}
+
+/* Fill adc[] with pedestal + noise + pulses.
+   truth_amp[p] = amplitude of the pulse whose peak is at sample p, else 0.
+   Returns the number of pulses. */
+int generate_orbit(uint16_t adc[N_ORBIT], uint16_t truth_amp[N_ORBIT])
+{
+    double signal[N_ORBIT];
+    int n_pulses = 0;
+
+    for (int i = 0; i < N_ORBIT; i++) {
+        signal[i] = 0.0;
+        truth_amp[i] = 0;
+    }
+
+    for (int start = 0; start + SPACING < N_ORBIT; start += SPACING) {
+        int pos = start + rng_next() % 6;
+        int amp = AMP_MIN + rng_next() % (AMP_MAX - AMP_MIN + 1);
+        for (int j = 0; j < SHAPE_LEN; j++) {
+            signal[pos + j] = amp * shape[j];
+        }
+        truth_amp[pos + SHAPE_PEAK] = amp;
+        n_pulses++;
+    }
+
+    for (int i = 0; i < N_ORBIT; i++) {
+        int noise = (int)(rng_next() % 21) - 10;              /* -10 .. +10 */
+        int value = (int)(PED_TRUE + signal[i] + 0.5) + noise;
+        if (value < 0)    value = 0;
+        if (value > 4095) value = 4095;                       /* 12-bit ADC */
+        adc[i] = value;
+    }
+    return n_pulses;
+}
+
+void test_random_stream(void)
+{
+    /* the filter lowers the peak: energy = gain * amplitude */
+    const double gain = 0.25 * shape[SHAPE_PEAK + 1] + 0.5 * shape[SHAPE_PEAK] + 0.25 * shape[SHAPE_PEAK - 1];
+    uint16_t adc[N_ORBIT];
+    uint16_t truth_amp[N_ORBIT];
+    int pulses = 0, found = 0, fakes = 0;
+    double max_err = 0.0;
+
+    for (int run = 0; run < N_RUNS; run++) {
+        pulses += generate_orbit(adc, truth_amp);
+        tpg_step(0, 0, true);                                     /* reset */
+
+        for (int t = 0; t < N_ORBIT; t++) {
+            tpg_out_t out = tpg_step(adc[t], PED_TRUE, false);
+            if (out.valid) {
+                int b = get_bcid(out.word);
+                int e = get_energy(out.word);
+                if (truth_amp[b] > 0) {                        /* a real pulse is here */
+                    found++;
+                    double err = e - gain * truth_amp[b];
+                    if (err < 0) err = -err;
+                    if (err > max_err) max_err = err;
+                } else {
+                    fakes++;
+                }
+            }
+        }
+    }
+
+    printf("pulses %d, found %d, missed %d, fakes %d, max energy error %.1f\n",
+           pulses, found, pulses - found, fakes, max_err);
+    check(pulses - found, 0, "stream: missed pulses");
+    check(fakes, 0, "stream: fake hits");
+    if (max_err > 12.0) {
+        printf("FAIL stream: energy error %.1f > 12\n", max_err);
+        errors++;
+    }
+}
+
 int main(void)
 {
     /* ===== 1. Input data ===== */
@@ -107,8 +206,9 @@ int main(void)
     /* 4f. Streaming version must give the same words as the array version */
     uint32_t stream_words[MAX_HITS];
     int n_stream = 0;
+    tpg_step(0, 0, true);                                      /* reset */
     for (int i = 0; i < N_SAMPLES; i++) {
-        tpg_out_t out = tpg_step(samples[i], pedestal);    /* one call = one clock */
+        tpg_out_t out = tpg_step(samples[i], pedestal, false);  /* one call = one clock */
         if (out.valid && n_stream < MAX_HITS) {
             stream_words[n_stream++] = out.word;
         }
@@ -118,6 +218,8 @@ int main(void)
         check(stream_words[i], pack_hit(hits[i], CHANNEL_ID), "stream: word");
     }
 
+    /* 4g. Thousands of random pulses */
+    test_random_stream();
     
     /* ===== 5. Verdict ===== */
     if (errors == 0) {

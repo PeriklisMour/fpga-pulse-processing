@@ -99,7 +99,7 @@ uint8_t get_saturated(uint32_t word)
     return (uint8_t)word;
 }
 
-tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal)
+tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
 {
     /* State: 'static' keeps the value between calls (in the FPGA: registers) */
     static int16_t sr[N_TAPS] = {0};   /* shift register: sr[0] = newest sample */
@@ -108,6 +108,19 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal)
     static int     t = 0;              /* number of the current sample */
 
     tpg_out_t out = {0, 0};
+
+    if (reset)
+    {
+        for (int k = 0; k < N_TAPS; k++)
+        {
+            sr[k] = 0;
+        }
+        y_prev2 = 0;
+        y_prev1 = 0;
+        t = 0;
+
+        return out;
+    }
 
     /* 1. Pedestal subtraction */
     int16_t corrected = adc - pedestal;
