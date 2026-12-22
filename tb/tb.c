@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "tpg.h"
+#include "../src/tpg.h"
 
 const double weights[N_TAPS] = {0.25, 0.5, 0.25};
 int errors = 0;
