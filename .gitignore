@@ -1,6 +1,9 @@
-# generated files: never commit them
-tb
+# Generated files: never commit them
+build/
+
+# In case the tools are run from the wrong folder
 tpg_hls/
+logs/
 *.log
 *.jou
 .Xil/
