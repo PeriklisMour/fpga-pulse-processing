@@ -11,4 +11,5 @@ create_clock -period 4 -name default
 
 csim_design
 csynth_design
+cosim_design
 exit
