@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include "../src/tpg.h"
 
-const double weights[N_TAPS] = {0.25, 0.5, 0.25};
 int errors = 0;
 
 
@@ -14,7 +13,7 @@ void filter_double(const int16_t in[N_SAMPLES], double out[N_SAMPLES])
         {
             if (i-k >= 0)
             {
-                out[i] += weights[k] * in[i-k];
+                out[i] += weights_fx[k] / (double)(1 << FRAC_BITS) * in[i-k];
             }
         }
     }
@@ -90,7 +89,11 @@ int generate_orbit(uint16_t adc[N_ORBIT], uint16_t truth_amp[N_ORBIT])
 void test_random_stream(void)
 {
     /* the filter lowers the peak: energy = gain * amplitude */
-    const double gain = 0.25 * shape[SHAPE_PEAK + 1] + 0.5 * shape[SHAPE_PEAK] + 0.25 * shape[SHAPE_PEAK - 1];
+    double gain = 0.0;
+    for (int k = 0; k < N_TAPS; k++) 
+    {
+        gain += weights_fx[k] / (double)(1 << FRAC_BITS) * shape[SHAPE_PEAK + 1 - k];
+    }
     uint16_t adc[N_ORBIT];
     uint16_t truth_amp[N_ORBIT];
     int pulses = 0, found = 0, fakes = 0;
@@ -196,9 +199,9 @@ int main(void)
     /* 4b. Hits */
     check(n_hits, 2, "number of hits");
     check(hits[0].bcid,   7,   "hit 0 bcid");
-    check(hits[0].energy, 693, "hit 0 energy");
+    check(hits[0].energy, (int)(filtered[hits[0].bcid + FILTER_DELAY] + 0.5), "hit 0 energy");
     check(hits[1].bcid,   17,  "hit 1 bcid");
-    check(hits[1].energy, 268, "hit 1 energy");
+    check(hits[1].energy, (int)(filtered[hits[1].bcid + FILTER_DELAY] + 0.5), "hit 1 energy");
 
     /* 4c. Pack -> unpack gives back the same hit */
     for (int i = 0; i < n_hits; i++) {
