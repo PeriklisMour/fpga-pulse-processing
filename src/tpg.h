@@ -16,6 +16,7 @@
 #define ENERGY_MAX   0xFFF   /* 4095: largest value in 12 bits */
 #define SAT_BIT      28      /* flag: energy was saturated */
 #define CHANNEL_ID   5
+#define N_BC         3564    /* bunch crossings per LHC orbit (BCID 0..3563) */
 
 typedef struct {
     int     bcid;     /* when: sample number */

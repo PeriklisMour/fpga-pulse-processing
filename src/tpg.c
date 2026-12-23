@@ -105,7 +105,7 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
     static int16_t sr[N_TAPS] = {0};   /* shift register: sr[0] = newest sample */
     static int16_t y_prev2 = 0;        /* filter output 2 steps ago */
     static int16_t y_prev1 = 0;        /* filter output 1 step ago  */
-    static int     t = 0;              /* number of the current sample */
+    static uint16_t t = 0;             /* BCID counter: 0 .. N_BC-1 */
 
     tpg_out_t out = {0, 0};
 
@@ -143,7 +143,8 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
     if (y_prev1 > THRESHOLD && y_prev1 > y_prev2 && y_prev1 >= y)
     {
         hit_t h;
-        h.bcid = t - LATENCY;
+        /* BCID of the peak = t - LATENCY, wrapped around the orbit */
+        h.bcid = (t >= LATENCY) ? t - LATENCY : t + N_BC - LATENCY;
         h.energy = y_prev1;
         out.valid = 1;
         out.word  = pack_hit(h, CHANNEL_ID);   
@@ -152,7 +153,7 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
     /* 5. Update the state for the next call */
     y_prev2 = y_prev1;
     y_prev1 = y;
-    t++;
+    t = (t == N_BC - 1) ? 0 : t + 1;   /* wrap at the end of the orbit */
 
     return out;
 }
@@ -160,7 +161,7 @@ tpg_out_t tpg_step(uint16_t adc, uint16_t pedestal, bool reset)
 /* HLS top function: one call = one clock */
 void tpg_top(uint16_t adc, uint16_t pedestal, bool reset, bool *valid, uint32_t *word)
 {
-#pragma HLS PIPELINE II=1
+    #pragma HLS PIPELINE II=1
     tpg_out_t out = tpg_step(adc, pedestal, reset);
     *valid = out.valid;
     *word  = out.word;
