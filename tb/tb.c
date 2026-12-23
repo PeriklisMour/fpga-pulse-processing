@@ -129,6 +129,38 @@ void test_random_stream(void)
     }
 }
 
+/* ================= BCID wrap test ================= */
+
+/* Pulses around the end of an orbit: the BCID must go 3563 -> 0 */
+void test_bcid_wrap(void)
+{
+    const int peak[3]     = {N_BC - 14, N_BC - 1, N_BC + 10};   /* sample of each peak */
+    const int expected[3] = {N_BC - 14, N_BC - 1, 10};          /* BCID we expect */
+    bool out_valid;
+    uint32_t out_word;
+    int n = 0;
+
+    tpg_top(0, 0, true, &out_valid, &out_word);                 /* reset */
+    for (int i = 0; i < N_BC + 30; i++) {
+        double signal = 0.0;
+        for (int p = 0; p < 3; p++) {
+            int j = i - peak[p] + SHAPE_PEAK;                   /* position inside the shape */
+            if (j >= 0 && j < SHAPE_LEN) {
+                signal += 1000 * shape[j];
+            }
+        }
+        uint16_t adc = (uint16_t)(PED_TRUE + signal + 0.5);
+        tpg_top(adc, PED_TRUE, false, &out_valid, &out_word);
+        if (out_valid) {
+            if (n < 3) {
+                check(get_bcid(out_word), expected[n], "wrap: bcid");
+            }
+            n++;
+        }
+    }
+    check(n, 3, "wrap: number of hits");
+}
+
 int main(void)
 {
     /* ===== 1. Input data ===== */
@@ -225,6 +257,8 @@ int main(void)
 
     /* 4g. Thousands of random pulses */
     test_random_stream();
+    /* 4h. BCID wrap-around at the end of the orbit */
+    test_bcid_wrap();
     
     /* ===== 5. Verdict ===== */
     if (errors == 0) {
