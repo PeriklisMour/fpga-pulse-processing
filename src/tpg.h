@@ -18,6 +18,9 @@
 #define CHANNEL_ID   5
 #define N_BC         3564    /* bunch crossings per LHC orbit (BCID 0..3563) */
 
+/* FIR weights in fixed point (defined in tpg.c) */
+extern const int16_t weights_fx[N_TAPS];
+
 typedef struct {
     int     bcid;     /* when: sample number */
     int16_t energy;   /* how much: pulse height */
