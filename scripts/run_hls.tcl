@@ -8,6 +8,7 @@ add_files    ../src/tpg.c
 add_files    -tb ../tb/tb.c
 set_part     xcku5p-ffvb676-2-e
 create_clock -period 4 -name default
+config_rtl -reset state
 
 csim_design
 csynth_design
