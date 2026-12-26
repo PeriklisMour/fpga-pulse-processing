@@ -6,11 +6,13 @@ open_component tpg_hls -reset
 set_top      tpg_top
 add_files    ../src/tpg.c
 add_files    -tb ../tb/tb.c
-set_part     xcku5p-ffvb676-2-e
+set_part     xczu1cg-sbva484-2-e
 create_clock -period 4 -name default
 config_rtl -reset state
 
 csim_design
 csynth_design
 cosim_design
+export_design -flow impl -format ip_catalog
+
 exit
